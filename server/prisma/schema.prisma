@@ -1,0 +1,377 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Énumération des types d'utilisateurs
+enum UserType {
+  PATIENT
+  DRIVER
+  PHARMACY
+  DOCTOR
+  CLINIC
+  ADMIN
+}
+
+// Énumération des statuts d'utilisateurs
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  PENDING_VERIFICATION
+  SUSPENDED
+}
+
+// Énumération des types de professionnels
+enum ProfessionalType {
+  PHARMACY
+  DOCTOR
+  CLINIC
+}
+
+// Énumération des statuts d'abonnement
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  PENDING
+}
+
+// Énumération des plans d'abonnement
+enum SubscriptionPlan {
+  PLAN_3_MONTHS
+  PLAN_6_MONTHS
+  PLAN_12_MONTHS
+}
+
+// Énumération des statuts de commande
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  IN_DELIVERY
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+// Énumération des types de livraison
+enum DeliveryType {
+  PICKUP
+  DELIVERY
+}
+
+// Énumération des statuts de mission de livraison
+enum DeliveryMissionStatus {
+  PENDING
+  ACCEPTED
+  PICKUP_IN_PROGRESS
+  PICKED_UP
+  IN_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+// Énumération des méthodes de paiement
+enum PaymentMethod {
+  WAVE
+  ORANGE_MONEY
+  FREE_MONEY
+  CARD
+}
+
+// Énumération des statuts de paiement
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+// Énumération des statuts d'ordonnance
+enum PrescriptionStatus {
+  PENDING
+  VALIDATED
+  REJECTED
+}
+
+// Utilisateurs - Table principale pour tous les types d'utilisateurs
+model User {
+  id                String              @id @default(cuid())
+  email             String              @unique
+  passwordHash      String?
+  phone             String?             @unique
+  firstName         String?
+  lastName          String?
+  userType          UserType
+  status            UserStatus          @default(ACTIVE)
+  profileImage      String?
+  
+  // Relations
+  oauthTokens       OAuthToken[]
+  professionalProfile ProfessionalProfile?
+  patientAddresses  Address[]
+  orders            Order[]
+  deliveryMissions  DeliveryMission[]
+  sentNotifications Notification[]
+  prescriptions     Prescription[]
+  validatedPrescriptions Prescription[] @relation("ValidatedBy")
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  @@index([email])
+  @@index([userType])
+}
+
+// OAuth Tokens - Stockage des tokens OAuth
+model OAuthToken {
+  id                String              @id @default(cuid())
+  userId            String
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          String              // 'google', 'apple'
+  providerId        String
+  accessToken       String
+  refreshToken      String?
+  expiresAt         DateTime?
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  @@unique([provider, providerId])
+  @@index([userId])
+}
+
+// Profils Professionnels - Pour pharmacies, docteurs, cliniques
+model ProfessionalProfile {
+  id                String              @id @default(cuid())
+  userId            String              @unique
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  businessName      String
+  businessType      ProfessionalType
+  licenseNumber     String
+  licenseDocumentUrl String?
+  
+  address           String
+  city              String
+  latitude          Decimal             @db.Decimal(10, 8)
+  longitude         Decimal             @db.Decimal(11, 8)
+  
+  openingHours      Json?               // Format: { "monday": "09:00-18:00", ... }
+  phone             String?
+  website           String?
+  
+  verifiedByAdmin   Boolean             @default(false)
+  verifiedAt        DateTime?
+  
+  // Relations
+  subscriptions     Subscription[]
+  orders            Order[]
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  @@index([userId])
+  @@index([businessType])
+  @@index([city])
+}
+
+// Adresses - Adresses sauvegardées des patients
+model Address {
+  id                String              @id @default(cuid())
+  userId            String
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  label             String              // 'Home', 'Work', 'Other'
+  street            String
+  city              String
+  postalCode        String?
+  latitude          Decimal             @db.Decimal(10, 8)
+  longitude         Decimal             @db.Decimal(11, 8)
+  
+  isDefault         Boolean             @default(false)
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  @@index([userId])
+}
+
+// Abonnements - Gestion des abonnements des professionnels
+model Subscription {
+  id                String              @id @default(cuid())
+  professionalId    String
+  professional      ProfessionalProfile @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  
+  plan              SubscriptionPlan
+  price             Decimal             @db.Decimal(10, 2)
+  status            SubscriptionStatus  @default(PENDING
+  
+  startDate         DateTime
+  endDate           DateTime
+  autoRenew         Boolean             @default(true)
+  
+  // Relations
+  payments          Payment[]
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  @@index([professionalId])
+  @@index([status])
+}
+
+// Commandes - Commandes de médicaments
+model Order {
+  id                String              @id @default(cuid())
+  patientId         String
+  patient           User                @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  
+  pharmacyId        String
+  pharmacy          ProfessionalProfile @relation(fields: [pharmacyId], references: [id])
+  
+  status            OrderStatus         @default(PENDING)
+  totalPrice        Decimal             @db.Decimal(10, 2)
+  
+  deliveryType      DeliveryType
+  deliveryAddress   String
+  deliveryLatitude  Decimal?            @db.Decimal(10, 8)
+  deliveryLongitude Decimal?            @db.Decimal(11, 8)
+  
+  notes             String?
+  
+  // Relations
+  items             OrderItem[]
+  deliveryMission   DeliveryMission?
+  payments          Payment[]
+  notifications     Notification[]
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  @@index([patientId])
+  @@index([pharmacyId])
+  @@index([status])
+}
+
+// Articles de commande
+model OrderItem {
+  id                String              @id @default(cuid())
+  orderId           String
+  order             Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  
+  medicineName      String
+  dosage            String
+  form              String              // 'Comprimé', 'Gélule', 'Sirop', etc.
+  quantity          Int
+  unitPrice         Decimal             @db.Decimal(10, 2)
+  
+  createdAt         DateTime            @default(now())
+  
+  @@index([orderId])
+}
+
+// Missions de livraison
+model DeliveryMission {
+  id                String              @id @default(cuid())
+  orderId           String              @unique
+  order             Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  
+  driverId          String
+  driver            User                @relation(fields: [driverId], references: [id])
+  
+  status            DeliveryMissionStatus @default(PENDING)
+  
+  pickupLocation    String
+  deliveryLocation  String
+  
+  currentLatitude   Decimal?            @db.Decimal(10, 8)
+  currentLongitude  Decimal?            @db.Decimal(11, 8)
+  lastLocationUpdate DateTime?
+  
+  estimatedArrival  DateTime?
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  @@index([driverId])
+  @@index([status])
+}
+
+// Paiements
+model Payment {
+  id                String              @id @default(cuid())
+  orderId           String
+  order             Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  
+  subscriptionId    String?
+  subscription      Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  
+  amount            Decimal             @db.Decimal(10, 2)
+  paymentMethod     PaymentMethod
+  status            PaymentStatus       @default(PENDING)
+  
+  transactionId     String?             @unique
+  reference         String?
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  @@index([orderId])
+  @@index([status])
+}
+
+// Notifications
+model Notification {
+  id                String              @id @default(cuid())
+  userId            String
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  orderId           String?
+  order             Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  
+  type              String              // 'order_status', 'delivery_tracking', 'subscription_expiry'
+  title             String
+  message           String
+  
+  read              Boolean             @default(false)
+  readAt            DateTime?
+  
+  createdAt         DateTime            @default(now())
+  
+  @@index([userId])
+  @@index([read])
+}
+
+// Ordonnances
+model Prescription {
+  id                String              @id @default(cuid())
+  patientId         String
+  patient           User                @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  
+  doctorId          String?
+  doctor            User?               @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+  
+  fileUrl           String
+  fileName          String
+  
+  status            PrescriptionStatus  @default(PENDING)
+  
+  validatedByPharmacistId String?
+  validatedByPharmacist User? @relation("ValidatedBy", fields: [validatedByPharmacistId], references: [id], onDelete: SetNull)
+  
+  validatedAt       DateTime?
+  rejectionReason   String?
+  
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  
+  @@index([patientId])
+  @@index([status])
+}
