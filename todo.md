@@ -15,7 +15,7 @@
 
 ### Home Screen
 - [x] Create search bar with autocomplete
-- [ ] Implement geolocation (get user location)
+- [x] Implement geolocation (get user location)
 - [x] Display nearby pharmacies (list view)
 - [x] Add quick filters (Distance, Price, Pharmacy hours)
 - [ ] Show recent search history
@@ -34,7 +34,7 @@
 - [x] Display pharmacy ratings and reviews
 - [x] Add "Add to Cart" button
 - [x] Show delivery options (pickup/delivery)
-- [ ] Integrate map view
+- [x] Integrate map view
 
 ### Prescriptions Screen
 - [x] Create prescription upload interface
@@ -76,10 +76,10 @@
 
 ### Settings Screen
 - [x] Push notification toggle
-- [ ] Location permission toggle
-- [ ] Language selection
+- [x] Location permission toggle
+- [x] Language selection
 - [x] Dark/Light mode toggle
-- [ ] About app
+- [x] About app
 - [x] Customer support link
 
 ### Search Screen
@@ -106,7 +106,34 @@
 - [x] Display order summary
 - [x] Add call pharmacy button
 
-## Phase 3: Backend & Database (In Progress)
+### Live Tracking Screen
+- [x] Display real-time driver location on map
+- [x] Show ETA and distance
+- [x] Implement call/message driver buttons
+- [x] Display delivery status timeline
+
+## Phase 3: Backend & Database
+
+### Backend Services
+- [x] Authentication service (JWT + OAuth)
+- [x] Payment service (Wave, Orange Money, Free Money)
+- [x] Notification service (SMS + Push)
+- [x] Location service (Google Maps)
+- [x] Subscription service (Plans management)
+- [x] Delivery service (Mission tracking)
+- [x] Prescription service (Upload & validation)
+
+### API Routes
+- [x] Auth routes (register, login, OAuth)
+- [x] User routes (profile, addresses)
+- [x] Order routes (create, list, update status)
+- [x] Delivery routes (missions, tracking)
+- [x] Payment routes (initiate, confirm)
+- [x] Subscription routes (plans, status)
+- [x] Prescription routes (upload, validate)
+- [x] Professional routes (registration, verification)
+
+### Database Schema (Planned)
 
 ### Database Schema
 - [ ] Create Users table (id, name, email, phone, address, created_at)
@@ -170,7 +197,25 @@
 - [ ] GET /api/payments/:id
 - [ ] GET /api/orders/:orderId/payment
 
-## Phase 4: Third-party Integrations (Planned)
+## Phase 4: Delivery Driver App
+- [x] Create missions screen with available deliveries
+- [x] Implement mission acceptance
+- [ ] Create GPS tracking screen
+- [ ] Implement real-time location updates
+- [ ] Create delivery status update interface
+- [ ] Add communication features (call/SMS)
+- [ ] Implement earnings tracking
+
+## Phase 5: Professional Dashboard
+- [x] Create subscription management page
+- [x] Implement subscription plans (3/6/12 months)
+- [ ] Create order management interface
+- [ ] Implement stock management
+- [ ] Add analytics and reports
+- [ ] Create document verification interface
+- [ ] Implement auto-renewal system
+
+## Phase 6: Third-party Integrations (Planned)
 
 ### Google Maps Integration
 - [ ] Setup Google Maps API key
@@ -200,7 +245,7 @@
 - [ ] Send promotional notifications
 - [ ] Implement notification preferences
 
-## Phase 5: Pharmacy Dashboard (Web Interface) (Planned)
+## Phase 7: Pharmacy Dashboard (Web Interface) (Planned)
 
 ### Dashboard Layout
 - [ ] Create responsive dashboard layout
@@ -233,7 +278,7 @@
 - [ ] Add notes/comments
 - [ ] Show validation status
 
-## Phase 6: Admin Dashboard (Back-office) (Planned)
+## Phase 8: Admin Dashboard (Back-office) (Planned)
 
 ### Admin Layout
 - [ ] Create admin dashboard layout
@@ -271,7 +316,7 @@
 - [ ] Add ticket resolution tracking
 - [ ] Show support statistics
 
-## Phase 7: Testing & Quality Assurance
+## Phase 9: Testing & Quality Assurance
 
 ### Mobile App Testing
 - [ ] Test search functionality
@@ -297,7 +342,7 @@
 - [ ] Gather feedback
 - [ ] Fix issues and bugs
 
-## Phase 8: Deployment & Publication
+## Phase 10: Deployment & Publication
 
 ### Mobile App Publication
 - [ ] Prepare app for iOS App Store
@@ -326,7 +371,7 @@
 - [ ] Create video tutorials
 - [ ] Setup support system
 
-## Phase 9: Post-Launch
+## Phase 11: Post-Launch
 
 - [ ] Monitor app performance
 - [ ] Fix bugs reported by users
