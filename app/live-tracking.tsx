@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { View, StyleSheet, ActivityIndicator, Pressable, Alert } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, Pressable, Alert, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-
+import { useDeliveryTracking, useDeliveryStatus, useWebSocket } from '@/hooks/use-websocket';
 
 interface DeliveryMission {
   id: string;
@@ -29,18 +28,13 @@ export default function LiveTrackingScreen() {
 
   const [mission, setMission] = useState<DeliveryMission | null>(null);
   const [loading, setLoading] = useState(true);
-  const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
 
-  // Request location permission
-  useEffect(() => {
-    // Mock location - in production, use expo-location
-    setUserLocation({
-      latitude: 14.7167,
-      longitude: -17.4674,
-    });
-  }, []);
+  // WebSocket hooks
+  const { connected } = useWebSocket();
+  const { location, loading: locationLoading } = useDeliveryTracking(mission?.id || null);
+  const status = useDeliveryStatus(mission?.id || null);
 
-  // Fetch mission details and subscribe to location updates
+  // Fetch mission details
   useEffect(() => {
     const fetchMissionDetails = async () => {
       try {
@@ -62,8 +56,6 @@ export default function LiveTrackingScreen() {
         };
 
         setMission(mockMission);
-
-        // In production, subscribe to WebSocket for real-time updates
       } catch (error) {
         console.error('Fetch mission error:', error);
         Alert.alert('Erreur', 'Impossible de charger les détails de la livraison');
@@ -76,6 +68,37 @@ export default function LiveTrackingScreen() {
       fetchMissionDetails();
     }
   }, [orderId]);
+
+  // Update mission with real-time location data
+  useEffect(() => {
+    if (location && mission) {
+      setMission((prev) =>
+        prev
+          ? {
+              ...prev,
+              currentLatitude: location.latitude,
+              currentLongitude: location.longitude,
+              eta: location.eta,
+              distance: location.distance,
+            }
+          : null
+      );
+    }
+  }, [location]);
+
+  // Update mission status
+  useEffect(() => {
+    if (status && mission) {
+      setMission((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: status.status as any,
+            }
+          : null
+      );
+    }
+  }, [status]);
 
   const handleCallDriver = () => {
     if (mission?.driverPhone) {
@@ -108,69 +131,167 @@ export default function LiveTrackingScreen() {
     );
   }
 
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'ACCEPTED':
+        return '#FFA500';
+      case 'PICKUP':
+        return '#007AFF';
+      case 'IN_DELIVERY':
+        return '#2ECC71';
+      case 'DELIVERED':
+        return '#34C759';
+      default:
+        return '#999';
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case 'ACCEPTED':
+        return 'Acceptée';
+      case 'PICKUP':
+        return 'Récupération en cours';
+      case 'IN_DELIVERY':
+        return 'En cours de livraison';
+      case 'DELIVERED':
+        return 'Livrée';
+      default:
+        return 'En attente';
+    }
+  };
+
   return (
     <ThemedView style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Map placeholder */}
-      <View style={styles.mapPlaceholder}>
-        <ThemedText style={styles.mapPlaceholderText}>🗺️ Carte (Intégration Google Maps)</ThemedText>
-      </View>
-
-      {/* Driver info card */}
-      <View style={[styles.driverCard, { paddingBottom: insets.bottom + 16 }]}>
-        <View style={styles.driverHeader}>
-          <View style={styles.driverInfo}>
-            <ThemedText type="defaultSemiBold" style={styles.driverName}>
-              {mission.driverName}
-            </ThemedText>
-            <ThemedText style={styles.driverStatus}>
-              {mission.status === 'IN_DELIVERY' ? '🚗 En cours de livraison' : 'En attente'}
-            </ThemedText>
-          </View>
-          <View style={styles.etaBox}>
-            <ThemedText type="title" style={styles.etaTime}>
-              {mission.eta}
-            </ThemedText>
-            <ThemedText style={styles.etaLabel}>min</ThemedText>
-          </View>
-        </View>
-
-        {/* Distance info */}
-        <View style={styles.distanceInfo}>
-          <ThemedText style={styles.distanceText}>
-            📍 À {mission.distance} km de vous
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {/* Connection status */}
+        <View style={styles.connectionStatus}>
+          <View
+            style={[
+              styles.connectionDot,
+              { backgroundColor: connected ? '#2ECC71' : '#FF3B30' },
+            ]}
+          />
+          <ThemedText style={styles.connectionText}>
+            {connected ? 'Connecté' : 'Déconnecté'}
           </ThemedText>
         </View>
 
-        {/* Action buttons */}
-        <View style={styles.actionButtons}>
-          <Pressable style={styles.callButton} onPress={handleCallDriver}>
-            <ThemedText style={styles.buttonText}>📞 Appeler</ThemedText>
-          </Pressable>
-          <Pressable style={styles.messageButton} onPress={handleMessageDriver}>
-            <ThemedText style={styles.buttonText}>💬 Message</ThemedText>
-          </Pressable>
+        {/* Map placeholder */}
+        <View style={styles.mapPlaceholder}>
+          <ThemedText style={styles.mapPlaceholderText}>
+            🗺️ Carte (Intégration Google Maps)
+          </ThemedText>
+          <ThemedText style={styles.mapCoordinates}>
+            Livreur: {mission.currentLatitude.toFixed(4)}, {mission.currentLongitude.toFixed(4)}
+          </ThemedText>
+          <ThemedText style={styles.mapCoordinates}>
+            Destination: {mission.destinationLatitude.toFixed(4)}, {mission.destinationLongitude.toFixed(4)}
+          </ThemedText>
         </View>
 
-        {/* Status timeline */}
-        <View style={styles.timeline}>
-          <View style={[styles.timelineStep, mission.status !== 'ACCEPTED' && styles.timelineStepActive]}>
-            <View style={styles.timelineCircle} />
-            <ThemedText style={styles.timelineLabel}>Acceptée</ThemedText>
+        {/* Driver info card */}
+        <View style={styles.driverCard}>
+          <View style={styles.driverHeader}>
+            <View style={styles.driverInfo}>
+              <ThemedText type="defaultSemiBold" style={styles.driverName}>
+                {mission.driverName}
+              </ThemedText>
+              <ThemedText style={styles.driverStatus}>
+                {mission.status === 'IN_DELIVERY' ? '🚗 En cours de livraison' : 'En attente'}
+              </ThemedText>
+            </View>
+            <View style={[styles.etaBox, { backgroundColor: getStatusColor(mission.status) }]}>
+              <ThemedText type="title" style={styles.etaTime}>
+                {mission.eta}
+              </ThemedText>
+              <ThemedText style={styles.etaLabel}>min</ThemedText>
+            </View>
           </View>
-          <View style={[styles.timelineStep, mission.status !== 'PICKUP' && styles.timelineStepActive]}>
-            <View style={styles.timelineCircle} />
-            <ThemedText style={styles.timelineLabel}>Récupération</ThemedText>
+
+          {/* Distance info */}
+          <View style={styles.distanceInfo}>
+            <ThemedText style={styles.distanceText}>
+              📍 À {mission.distance.toFixed(1)} km de vous
+            </ThemedText>
+            {locationLoading && <ActivityIndicator size="small" style={{ marginLeft: 8 }} />}
           </View>
-          <View style={[styles.timelineStep, mission.status === 'IN_DELIVERY' && styles.timelineStepActive]}>
-            <View style={styles.timelineCircle} />
-            <ThemedText style={styles.timelineLabel}>En livraison</ThemedText>
+
+          {/* Status badge */}
+          <View
+            style={[
+              styles.statusBadge,
+              { backgroundColor: getStatusColor(mission.status) },
+            ]}
+          >
+            <ThemedText style={styles.statusBadgeText}>
+              {getStatusLabel(mission.status)}
+            </ThemedText>
           </View>
-          <View style={[styles.timelineStep, mission.status === 'DELIVERED' && styles.timelineStepActive]}>
-            <View style={styles.timelineCircle} />
-            <ThemedText style={styles.timelineLabel}>Livrée</ThemedText>
+
+          {/* Action buttons */}
+          <View style={styles.actionButtons}>
+            <Pressable style={styles.callButton} onPress={handleCallDriver}>
+              <ThemedText style={styles.buttonText}>📞 Appeler</ThemedText>
+            </Pressable>
+            <Pressable style={styles.messageButton} onPress={handleMessageDriver}>
+              <ThemedText style={styles.buttonText}>💬 Message</ThemedText>
+            </Pressable>
+          </View>
+
+          {/* Status timeline */}
+          <View style={styles.timeline}>
+            <View
+              style={[
+                styles.timelineStep,
+                (mission.status === 'PICKUP' ||
+                  mission.status === 'IN_DELIVERY' ||
+                  mission.status === 'DELIVERED') &&
+                  styles.timelineStepActive,
+              ]}
+            >
+              <View style={styles.timelineCircle} />
+              <ThemedText style={styles.timelineLabel}>Acceptée</ThemedText>
+            </View>
+            <View
+              style={[
+                styles.timelineStep,
+                (mission.status === 'IN_DELIVERY' || mission.status === 'DELIVERED') &&
+                  styles.timelineStepActive,
+              ]}
+            >
+              <View style={styles.timelineCircle} />
+              <ThemedText style={styles.timelineLabel}>Récupération</ThemedText>
+            </View>
+            <View
+              style={[
+                styles.timelineStep,
+                (mission.status === 'IN_DELIVERY' || mission.status === 'DELIVERED') &&
+                  styles.timelineStepActive,
+              ]}
+            >
+              <View style={styles.timelineCircle} />
+              <ThemedText style={styles.timelineLabel}>En livraison</ThemedText>
+            </View>
+            <View
+              style={[
+                styles.timelineStep,
+                mission.status === 'DELIVERED' && styles.timelineStepActive,
+              ]}
+            >
+              <View style={styles.timelineCircle} />
+              <ThemedText style={styles.timelineLabel}>Livrée</ThemedText>
+            </View>
+          </View>
+
+          {/* WebSocket status */}
+          <View style={styles.wsStatus}>
+            <ThemedText style={styles.wsStatusText}>
+              {locationLoading ? '⏳ Mise à jour en cours...' : '✓ Données en temps réel'}
+            </ThemedText>
           </View>
         </View>
-      </View>
+      </ScrollView>
     </ThemedView>
   );
 }
@@ -179,15 +300,40 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  connectionStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#f9f9f9',
+  },
+  connectionDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 8,
+  },
+  connectionText: {
+    fontSize: 12,
+    color: '#666',
+  },
   mapPlaceholder: {
-    flex: 1,
+    height: 250,
     backgroundColor: '#f0f0f0',
     justifyContent: 'center',
     alignItems: 'center',
+    marginHorizontal: 16,
+    marginVertical: 16,
+    borderRadius: 12,
   },
   mapPlaceholderText: {
     color: '#999',
     fontSize: 14,
+    marginBottom: 8,
+  },
+  mapCoordinates: {
+    fontSize: 11,
+    color: '#999',
   },
   driverCard: {
     backgroundColor: '#fff',
@@ -195,6 +341,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
     padding: 16,
     gap: 12,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    borderRadius: 12,
   },
   driverHeader: {
     flexDirection: 'row',
@@ -214,7 +363,6 @@ const styles = StyleSheet.create({
   },
   etaBox: {
     alignItems: 'center',
-    backgroundColor: '#2ECC71',
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -228,11 +376,24 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   distanceInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingVertical: 8,
   },
   distanceText: {
     fontSize: 14,
     color: '#666',
+  },
+  statusBadge: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  statusBadgeText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 12,
   },
   actionButtons: {
     flexDirection: 'row',
@@ -282,5 +443,17 @@ const styles = StyleSheet.create({
     fontSize: 11,
     textAlign: 'center',
     color: '#666',
+  },
+  wsStatus: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#eee',
+    alignItems: 'center',
+  },
+  wsStatusText: {
+    fontSize: 12,
+    color: '#2ECC71',
+    fontWeight: '600',
   },
 });
